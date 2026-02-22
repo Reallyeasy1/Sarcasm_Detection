@@ -1,0 +1,21 @@
+flowchart TD
+    X(["Input tokens x"])
+
+    X --> BERT["BERT-base-uncased<br/>AutoModel  ·  110M params"]
+    BERT --> HS["H  ·  B x L x 768<br/>last hidden states"]
+
+    HS --> POOL{"Pooling strategy"}
+    POOL -->|cls| CLS["H at position 0<br/>CLS token representation"]
+    POOL -->|mean| MEAN["sum H·mask / sum mask<br/>attention-masked mean  ·  masked positions excluded"]
+    CLS --> h["h  ·  B x 768"]
+    MEAN --> h
+
+    h --> L1["Linear  768 to 256"]
+    L1 --> RELU["ReLU"]
+    RELU --> DROP["Dropout  0.1"]
+    DROP --> L2["Linear  256 to 1"]
+    L2 --> LOGIT["logit  ·  scalar"]
+    LOGIT --> PRED(["sigmoid > 0.5  →  ŷ<br/>BCEWithLogitsLoss during training"])
+
+    note["When DSIN is enabled the sarcasm head<br/>receives u in R^770 instead of h in R^768"]
+    style note fill:#fffbe6,stroke:#e6c700,color:#555

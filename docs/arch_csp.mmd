@@ -1,0 +1,23 @@
+flowchart TD
+    H["h  ·  768-dim encoder output"]
+
+    H --> P1["Linear  768 to 384"]
+    P1 --> RELU["ReLU"]
+    RELU --> P2["Linear  384 to 128"]
+    P2 --> NORM["L2-Normalise"]
+    NORM --> Z["z  ·  128-dim<br/>unit hypersphere"]
+
+    Z --> SIM["sim(z_i, z_j) = z_i · z_j<br/>cosine similarity  =  dot product on unit vectors"]
+
+    subgraph MINER["Hard Miner  (optional  ·  config: mining.enabled)"]
+        CACHE["Embedding cache<br/>artifacts/cache/mined_pairs_hash.json<br/>refreshed every N epochs"]
+        CACHE -->|"same-label · highest sim"| POS["hardest positive  p+"]
+        CACHE -->|"diff-label · highest sim"| NEG["hard negative  n-"]
+    end
+
+    Z --> CACHE
+
+    POS --> INFONCE["InfoNCE<br/>-log exp(sim(i,pos) / τ) / (exp(sim(i,pos) / τ) + Σ exp(sim(i,neg_k) / τ))"]
+    NEG --> INFONCE
+    SIM --> INFONCE
+    INFONCE --> LCSP(["L_csp  ·  temperature τ = 0.07<br/>zero if no valid anchor in batch"])

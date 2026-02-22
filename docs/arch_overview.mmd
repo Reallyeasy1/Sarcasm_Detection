@@ -1,0 +1,34 @@
+flowchart TD
+    INPUT(["input_ids / attention_mask"])
+
+    INPUT --> BERT["BERT-base-uncased  ·  110M params"]
+    BERT --> H["h  ·  768-dim sentence vector"]
+
+    H --> LIT_HEAD["Literal Sentiment Head<br/>DSIN"]
+    H --> CTX_HEAD["Contextual Sentiment Head<br/>DSIN"]
+    H --> PROJ["Projection Head<br/>CSP"]
+    H --> GRL["Gradient Reversal Layer<br/>ADV"]
+
+    LIT_HEAD --> PLIT["p_lit  ·  2-class softmax"]
+    CTX_HEAD --> PCTX["p_ctx  ·  2-class softmax"]
+    PLIT --> G["g = [g1, g2]  ·  incongruity vector"]
+    PCTX --> G
+    H --> U["u = [h ; g]  ·  770-dim"]
+    G --> U
+    U --> SHEAD["Sarcasm Head  MLP  768 to 256 to 1"]
+    SHEAD --> PRED(["ŷ  prediction"])
+
+    PROJ --> Z["z  ·  128-dim  L2-normalised"]
+    GRL --> ADVH["Adversary MLP  768 to 192 to 32"]
+
+    PRED --> LS["L_sarc  BCE"]
+    PLIT --> LL["L_lit  literal CE"]
+    G --> LI["L_inc  margin ranking"]
+    Z --> LC["L_csp  InfoNCE"]
+    ADVH --> LA["L_adv  shortcut CE"]
+
+    LS --> LOSS(["L = L_sarc + α·L_lit + μ·L_inc + γ·L_csp + β·L_adv"])
+    LL --> LOSS
+    LI --> LOSS
+    LC --> LOSS
+    LA --> LOSS

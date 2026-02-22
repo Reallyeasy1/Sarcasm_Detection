@@ -1,0 +1,28 @@
+flowchart TD
+    START(["python -m src.train --config configs/full.yaml"])
+
+    START --> CHECK{"epochs_stage1 > 0<br/>AND  CSP or ADV enabled?"}
+
+    CHECK -->|Yes| S1["Stage 1  ·  Pretrain<br/>γ·L_csp  +  β·L_adv  only<br/>no sarcasm prediction or DSIN losses<br/>shapes embedding space and removes shortcut info"]
+    CHECK -->|No| S2
+
+    S1 --> S2
+
+    S2["Stage 2  ·  Fine-tune<br/>L = L_sarc + α·L_lit + μ·L_inc + γ·L_csp + β·L_adv<br/>all enabled losses active"]
+
+    S2 --> EPOCH["Run one training epoch<br/>AdamW  lr=2e-5  weight_decay=0.01<br/>gradient clip max-norm 1.0"]
+    EPOCH --> EVALV["Evaluate on validation set<br/>compute macro-F1"]
+
+    EVALV --> ISBEST{"New best<br/>val macro-F1?"}
+    ISBEST -->|Yes| SAVE["Save  best.pt<br/>model_state_dict · epoch · val_f1 · config"]
+    SAVE --> RESETP["Reset patience counter  →  0"]
+    ISBEST -->|No| INCP["Increment patience counter"]
+
+    RESETP --> EARLY{"patience >=<br/>early_stop_patience  (default 3)?"}
+    INCP --> EARLY
+    EARLY -->|No| S2
+    EARLY -->|Yes| ESTOP["Early stop"]
+
+    ESTOP --> LOAD["Load  best.pt"]
+    LOAD --> TEST["Evaluate on test set"]
+    TEST --> ART(["Save artifacts<br/>best.pt  ·  metrics.json  ·  report.md<br/>config.yaml  ·  split_indices.json  ·  train.log"])

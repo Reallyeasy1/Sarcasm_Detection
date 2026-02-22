@@ -1,0 +1,20 @@
+flowchart TD
+    subgraph SHORTCUT["Shortcut Proxy Label  c  (deterministic  ·  no learning)"]
+        RAW["raw headline text"]
+
+        RAW --> PUNCT["Punctuation bucket  0-4<br/>0 none  ·  1 has !  ·  2 has ?<br/>3 has quotes  ·  4 multiple punct"]
+        RAW --> LEN["Length bucket  0-3<br/>word count thresholds: 6 · 10 · 15<br/>thresholds fitted on train split only"]
+        RAW --> CAPS["Caps ratio bucket  0-2<br/>0 ratio &lt; 0.05  low<br/>1 ratio 0.05-0.20  mid<br/>2 ratio &gt;= 0.20  high"]
+
+        PUNCT --> HASH["hash(punct, length, caps)  mod  C<br/>C = 32  (config: shortcuts.C)"]
+        LEN --> HASH
+        CAPS --> HASH
+        HASH --> C["shortcut label  c  in  0 ... 31"]
+    end
+
+    H["h  ·  768-dim encoder output"] --> GRL["Gradient Reversal Layer<br/>forward:   GRL(x) = x<br/>backward:  dL/dx  *=  -lambda_grl"]
+    GRL --> ADVMLP["Adversary MLP<br/>Linear 768→192  ReLU  Dropout<br/>Linear 192→32"]
+    ADVMLP --> PC["p(c | x)  ·  32-class softmax"]
+
+    PC --> LADV(["L_adv = CrossEntropy(c_true, p(c|x))<br/>weight β  ·  encoder receives negated gradient<br/>representation becomes invariant to shortcuts"])
+    C --> LADV

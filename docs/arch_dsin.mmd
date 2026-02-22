@@ -1,0 +1,21 @@
+flowchart TD
+    H["h  ·  768-dim encoder output"]
+
+    H --> LIT["Literal Head<br/>Linear 768→192  ReLU  Dropout<br/>Linear 192→2  softmax"]
+    H --> CTX["Contextual Head<br/>Linear 768→192  ReLU  Dropout<br/>Linear 192→2  softmax"]
+
+    LIT --> PLIT["p_lit  ·  B x 2<br/>p(negative)  p(positive)"]
+    CTX --> PCTX["p_ctx  ·  B x 2<br/>p(negative)  p(positive)"]
+
+    PLIT --> G1["g1 = |p_lit(pos) - p_ctx(pos)|<br/>probability gap"]
+    PLIT --> G2["g2 = KL(p_lit || p_ctx)<br/>probs clamped to 1e-8 ... 1-1e-8<br/>for numerical stability"]
+    PCTX --> G2
+
+    G1 --> G["g = [g1, g2]  ·  B x 2<br/>incongruity vector"]
+    G2 --> G
+    H --> U(["u = [h ; g]  ·  B x 770<br/>Sarcasm Head input"])
+    G --> U
+
+    PLIT --> LLIT["L_lit = CrossEntropy(p_lit, pseudo-label)<br/>heuristic keyword labels  ·  weight α"]
+    G --> SCORE["I(x) = g1 + g2<br/>total incongruity score"]
+    SCORE --> LINC["L_inc = mean max(0, m - I(sarc_i) + I(non-sarc_j))<br/>minibatch pairing  ·  margin m=0.5  ·  weight μ"]

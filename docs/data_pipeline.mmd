@@ -1,0 +1,23 @@
+flowchart TD
+    START(["build_dataloaders(cfg)"])
+
+    START --> ENV{"NHDSD_PATH<br/>env var set?"}
+    ENV -->|Yes| ENVL["Load from NHDSD_PATH"]
+    ENV -->|No| CSV{"data/raw/nhdsd.csv<br/>exists?"}
+    CSV -->|Yes| CSVL["Load CSV"]
+    CSV -->|No| JSON{"data/raw/nhdsd.json<br/>exists?"}
+    JSON -->|Yes| JSONL["Load JSON  line-by-line"]
+    JSON -->|No| ERR(["Hard error  ·  FileNotFoundError<br/>clear message: where to put the dataset<br/>no silent download  ·  no interactive prompt"])
+
+    ENVL --> DF["DataFrame<br/>headline  ·  is_sarcastic  columns"]
+    CSVL --> DF
+    JSONL --> DF
+
+    DF --> SPLIT["Stratified split  ·  seed from config<br/>80% train  /  10% val  /  10% test<br/>stratified on sarcasm label"]
+    SPLIT --> IDX["Save split_indices.json<br/>→ artifacts/runs/run_id/"]
+
+    SPLIT --> TOK["HuggingFace Tokenizer<br/>matches encoder  bert-base-uncased<br/>max_length=128  ·  padding=max_length  ·  truncation=True"]
+    TOK --> DS["NHDSDDataset  per split<br/>__getitem__ returns:<br/>input_ids  ·  attention_mask  ·  y  ·  raw_headline  ·  idx"]
+
+    DS --> DL["DataLoader<br/>batch_size from config<br/>shuffle train only  ·  num_workers=0"]
+    DL --> OUT(["train_loader  /  val_loader  /  test_loader<br/>→ src.train"])
